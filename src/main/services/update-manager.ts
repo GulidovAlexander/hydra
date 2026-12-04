@@ -60,7 +60,8 @@ export class UpdateManager {
     const isAutoInstallAvailable = await this.isAutoInstallEnabled();
 
     if (app.isPackaged) {
-      autoUpdater.autoDownload = isAutoInstallAvailable;
+      autoUpdater.autoDownload = false;
+      autoUpdater.autoInstallOnAppQuit = false;
       autoUpdater.checkForUpdates().then((result) => {
         logger.log(`Check for updates result: ${result}`);
       });

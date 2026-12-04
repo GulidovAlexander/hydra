@@ -1525,6 +1525,32 @@ export class WindowManager {
     }
   }
 
+  public static async focusWindowFromCli() {
+    if (
+      (!this.bigPicture || this.bigPicture.isDestroyed()) &&
+      (!this.mainWindow || this.mainWindow.isDestroyed())
+    ) {
+      await this.createMainWindow();
+    }
+
+    const window =
+      this.bigPicture && !this.bigPicture.isDestroyed()
+        ? this.bigPicture
+        : this.mainWindow;
+
+    if (!window || window.isDestroyed()) return;
+
+    if (window.isMinimized()) window.restore();
+
+    window.show();
+
+    if (window !== this.bigPicture && !window.isFullScreen()) {
+      window.maximize();
+    }
+
+    window.focus();
+  }
+
   public static openMainWindow() {
     if (this.bigPicture && !this.bigPicture.isDestroyed()) {
       this.bigPicture.focus();

@@ -79,7 +79,13 @@ autoUpdater.setFeedURL({
 autoUpdater.logger = logger;
 
 const gotTheLock = app.requestSingleInstanceLock();
-if (!gotTheLock) app.quit();
+if (!gotTheLock || process.argv.includes("--quit")) {
+  app.exit(0);
+}
+
+let startupComplete = false;
+let quitRequested = false;
+let focusRequested = process.argv.includes("--focus");
 
 if (process.platform === "linux") {
   app.commandLine.appendSwitch("ozone-platform-hint", "auto");
@@ -242,7 +248,7 @@ const initializeApp = async () => {
     !process.argv.includes("--hidden") &&
     !isBackgroundDeepLink(deepLinkArg, COLD_START_BACKGROUND_DEEP_LINK_HOSTS)
   ) {
-    WindowManager.createMainWindow({ forceBigPicture });
+    await WindowManager.createMainWindow({ forceBigPicture });
     if (!forceBigPicture) void restoreSocialWindows();
   }
 
@@ -413,6 +419,30 @@ const handleDeepLinkPath = (uri?: string) => {
 };
 
 app.on("second-instance", (_event, commandLine) => {
+  if (commandLine.includes("--quit")) {
+    logger.info("CLI: graceful shutdown requested");
+    if (startupComplete) {
+      app.quit();
+    } else {
+      quitRequested = true;
+    }
+    return;
+  }
+
+  if (isAppClosing || quitRequested) return;
+
+  if (commandLine.includes("--focus")) {
+    logger.info("CLI: window focus requested");
+    if (startupComplete) {
+      void WindowManager.focusWindowFromCli().catch((error) =>
+        logger.error("CLI: window focus failed", error)
+      );
+    } else {
+      focusRequested = true;
+    }
+    return;
+  }
+
   const deepLink = commandLine.find((arg) =>
     arg.startsWith("hydralauncher://")
   );
@@ -519,7 +549,21 @@ app.on("activate", () => {
 
 // Some Electron APIs can only be used after initialization finishes.
 // Top-level await blocks Electron startup when running through electron-vite.
-app.once("ready", initializeApp);
+app.once("ready", async () => {
+  try {
+    await initializeApp();
+  } finally {
+    startupComplete = true;
+
+    if (quitRequested) {
+      app.quit();
+    } else if (focusRequested && !isAppClosing) {
+      void WindowManager.focusWindowFromCli().catch((error) =>
+        logger.error("CLI: window focus failed", error)
+      );
+    }
+  }
+});
 
 // In this file you can include the rest of your app's specific main process
 // code. You can also put them in separate files and import them here.
