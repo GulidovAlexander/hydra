@@ -1,0 +1,48 @@
+name: Hydra Windows Build
+
+on:
+  push:
+    branches:
+      - custom/**
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2022
+
+    env:
+      MAIN_VITE_API_URL: https://hydra-api-us-east-1.losbroxas.org
+      MAIN_VITE_AUTH_URL: https://auth.hydralauncher.gg
+      MAIN_VITE_CHECKOUT_URL: https://checkout.hydralauncher.gg
+      CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22.21.0
+          cache: yarn
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Install dependencies
+        run: yarn install --frozen-lockfile
+
+      - name: Build Windows
+        run: yarn build:win --publish never
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: Hydra-Windows-x64
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            dist/*-setup.exe
+            dist/*-portable.exe
